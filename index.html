@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PRINT CHECK</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+:root{--bg:#eceff2;--panel:#fff;--ink:#14212b;--muted:#5a6a77;--line:#d2dae1;--accent:#0a7c8c;--accent-ink:#fff;--stage:#dfe5ea;--ok:#1b7f3b;--bad:#b3261e;--ax:#d6453d;--ay:#2f9e44;--az:#2e6fdb;
+ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e161c;--panel:#17222a;--ink:#e6edf2;--muted:#93a4b1;--line:#2b3a45;--accent:#35c3d3;--accent-ink:#06242a;--stage:#101a21;--ok:#5bd17f;--bad:#ff8a80;--ax:#ff6b61;--ay:#5fd37a;--az:#6fa3ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e161c;--panel:#17222a;--ink:#e6edf2;--muted:#93a4b1;--line:#2b3a45;--accent:#35c3d3;--accent-ink:#06242a;--stage:#101a21;--ok:#5bd17f;--bad:#ff8a80;--ax:#ff6b61;--ay:#5fd37a;--az:#6fa3ff;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Instrument Sans",system-ui,sans-serif}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
+.app{max-width:1240px;margin:0 auto;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:18px;align-items:start}
+header{grid-column:1/-1}
+h1{margin:0;font-size:24px;font-weight:600;letter-spacing:-.01em}
+header p{margin:2px 0 0;color:var(--muted)}
+.stage{position:relative;height:min(76vh,700px);min-height:340px;background:var(--stage);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+#cv{position:absolute;inset:0;touch-action:none;cursor:grab}
+#cv canvas{display:block}
+.lab{position:absolute;left:0;top:0;pointer-events:none;font:500 12px "JetBrains Mono",ui-monospace,monospace;padding:2px 6px;border-radius:4px;background:var(--panel);border:1px solid currentColor;white-space:nowrap}
+#empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px;background:var(--stage)}
+#empty strong{font-size:18px;font-weight:600}
+#empty span{color:var(--muted)}
+.stage.drag{outline:2px dashed var(--accent);outline-offset:-8px}
+.tools{position:absolute;right:10px;top:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.sec{padding:14px 16px;border-top:1px solid var(--line)}
+.sec:first-child{border-top:0}
+h2{margin:0 0 8px;font-size:15px;font-weight:600}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.muted{color:var(--muted);font-size:13px}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:7px 12px}
+button:hover{border-color:var(--accent)}
+button.pri{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button.pri:disabled,button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select,input[type=number]{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 9px;min-width:0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:7px 16px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink);font-weight:600}
+.dim{display:grid;grid-template-columns:10px 56px 1fr 28px;align-items:center;gap:8px;margin:6px 0}
+.dim i{width:10px;height:10px;border-radius:50%}
+.dim input{width:100%;font:500 15px "JetBrains Mono",ui-monospace,monospace}
+.chk{display:flex;gap:8px;align-items:center;margin-top:8px}
+#ctl.off{opacity:.45;pointer-events:none}
+.stat{font:500 14px "JetBrains Mono",ui-monospace,monospace}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+#pct{width:96px;font-family:"JetBrains Mono",ui-monospace,monospace}
+.cust{display:none;gap:6px;margin-top:8px}
+.cust.on{display:flex}
+.cust input{width:100%}
+.outl{list-style:none;margin:0;padding:0;max-height:210px;overflow:auto}
+.orow{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:5px 6px;margin-bottom:3px;border:1px solid transparent;border-radius:8px;cursor:pointer}
+.orow:hover{border-color:var(--line)}
+.orow.on{background:var(--bg);border-color:var(--accent)}
+.orow span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orow.hid span{opacity:.5;text-decoration:line-through}
+.orow input[type=color]{width:26px;height:24px;padding:0;border:0;background:none;cursor:pointer}
+.orow button{padding:2px 8px;font-size:12px}
+.sw{width:14px;height:14px;border-radius:3px;border:1px dashed var(--muted);margin-left:6px}
+@media (max-width:860px){.app{grid-template-columns:1fr;padding:12px}.stage{height:56vw;min-height:300px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header><h1>PRINTING SCALER & CHECKER</h1><p>Open one or more STL or OBJ files, then set each part’s real size from its bounding box.</p><p>Made with love by ThaKumara</p></header>
+
+<div class="stage" id="stage">
+  <div id="cv"></div>
+  <div class="lab" id="lx" style="color:var(--ax)"></div>
+  <div class="lab" id="ly" style="color:var(--ay)"></div>
+  <div class="lab" id="lz" style="color:var(--az)"></div>
+  <div class="tools"><button id="reset">Reset view</button></div>
+  <div id="empty">
+    <strong>Drop STL or OBJ files here</strong>
+    <span>Each file becomes a part with its own color and size.</span>
+    <div class="row"><button class="pri" id="open2">Open files</button><button id="sample">Try a sample</button></div>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="sec">
+    <div class="row"><button class="pri" id="open">Add STL / OBJ files</button><span class="muted" id="info">No model loaded</span></div>
+    <input type="file" id="file" accept=".stl,.obj" multiple hidden>
+    <div class="muted" id="note" role="status" style="margin-top:6px"></div>
+  </div>
+  <div id="ctl" class="off">
+    <div class="sec">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Parts</h2><button id="clear">Clear all</button></div>
+      <ul class="outl" id="outl"></ul>
+    </div>
+    <div class="sec">
+      <h2>Units</h2>
+      <div class="row"><span class="muted">Show size in</span>
+        <div class="seg" id="seg"><button data-u="mm" aria-pressed="true">mm</button><button data-u="cm" aria-pressed="false">cm</button><button data-u="in" aria-pressed="false">inch</button></div></div>
+      <div class="row" style="margin-top:8px"><span class="muted">Files were made in</span>
+        <select id="src"><option value="mm">mm</option><option value="cm">cm</option><option value="in">inch</option><option value="m">m</option></select>
+        <span class="muted">Up axis</span>
+        <select id="up"><option value="z">Z</option><option value="y">Y (Maya)</option></select></div>
+    </div>
+    <div class="sec">
+      <h2>Size of <span id="th"></span></h2>
+      <div class="dim"><i style="background:var(--ax)"></i><label for="dx">Width X</label><input id="dx" type="number" inputmode="decimal" step="any" min="0"><span id="ux" class="muted">mm</span></div>
+      <div class="dim"><i style="background:var(--ay)"></i><label for="dy">Depth Y</label><input id="dy" type="number" inputmode="decimal" step="any" min="0"><span id="uy" class="muted">mm</span></div>
+      <div class="dim"><i style="background:var(--az)"></i><label for="dz">Height Z</label><input id="dz" type="number" inputmode="decimal" step="any" min="0"><span id="uz" class="muted">mm</span></div>
+      <label class="chk"><input type="checkbox" id="lock" checked> Keep proportions</label>
+      <h2 style="margin-top:14px">Scale</h2>
+      <div class="row"><input id="pct" type="number" inputmode="decimal" step="any" min="0" aria-label="Scale percent"><span>%</span>
+        <button data-s="0.5">½×</button><button data-s="1">1:1</button><button data-s="2">2×</button></div>
+      <div class="muted" style="margin-top:6px">Parts scale around their own center. “Whole assembly” scales all parts together.</div>
+    </div>
+    <div class="sec">
+      <h2>Build plate</h2>
+      <div class="row"><select id="bv" aria-label="Printer">
+        <option value="">No limit</option><option value="220,220,250">Ender-3 · 220×220×250</option>
+        <option value="256,256,256">Bambu / 256 mm cube</option><option value="250,210,220">Prusa MK4 · 250×210×220</option><option value="custom">Custom (mm)</option></select>
+        <button id="fit" disabled>Fit assembly</button></div>
+      <div class="cust" id="cust"><input id="bx" type="number" step="any" min="1" value="200" aria-label="Plate X mm"><input id="by" type="number" step="any" min="1" value="200" aria-label="Plate Y mm"><input id="bz" type="number" step="any" min="1" value="200" aria-label="Plate Z mm"></div>
+      <div class="stat" id="fitmsg" style="margin-top:8px"></div>
+    </div>
+    <div class="sec">
+      <div class="row" style="justify-content:space-between"><span class="muted">Volume</span><span class="stat" id="vol">–</span></div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="save" style="flex:1">Save scaled STLs (zip)</button></div>
+      <div class="muted" style="margin-top:6px">One STL per visible part, in mm, positioned together on the plate. Hidden parts are skipped.</div>
+    </div>
+  </div>
+</div>
+</div>
+
+<script>
+const U={mm:1,cm:10,in:25.4,m:1000};
+const $=s=>document.querySelector(s);
+const PAL=[0x3aa7b5,0xe0793a,0x8e6fd8,0x6dbb4a,0xd9547a,0xe3b73d,0x4b86e0,0x9aa5b1];
+const hex=c=>'#'+c.toString(16).padStart(6,'0');
+let parts=[],sel=null,gs=[1,1,1],src='mm',disp='mm',cnt=0,Lc=null,Tb=null;
+let th=-0.8,ph=1.1,zm=1,gl=true,dlcap=null,W=1,H=1;
+let renderer,scene,cam,G,box=null,grid=null,ray;
+const cvw=$('#cv');
+try{
+  renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  cvw.appendChild(renderer.domElement);
+  scene=new THREE.Scene();G=new THREE.Group();scene.add(G);ray=new THREE.Raycaster();
+  cam=new THREE.PerspectiveCamera(40,1,0.1,1e6);cam.up.set(0,0,1);
+  scene.add(new THREE.HemisphereLight(0xffffff,0x556677,0.9));
+  const dl=new THREE.DirectionalLight(0xffffff,0.8);dl.position.set(1,-1.5,2);scene.add(dl);
+}catch(e){gl=false;$('#note').textContent='3D preview isn’t available in this browser. Sizing still works.';}
+
+const fmt=v=>String(parseFloat(v.toFixed(disp==='mm'?2:3)));
+const prod=a=>a[0]*a[1]*a[2];
+
+/* geometry + layout */
+function buildPart(p){
+  let r=p.orig;
+  if($('#up').value==='y'){r=new Float32Array(p.orig.length);for(let i=0;i<r.length;i+=3){r[i]=p.orig[i];r[i+1]=-p.orig[i+2];r[i+2]=p.orig[i+1];}}
+  p.raw=r;
+  const mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];
+  for(let i=0;i<r.length;i+=3)for(let k=0;k<3;k++){const v=r[i+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}
+  p.c=mn.map((v,k)=>(v+mx[k])/2);p.rs=mn.map((v,k)=>mx[k]-v);
+  let v6=0;
+  for(let i=0;i<r.length;i+=9){
+    const a=r[i],b=r[i+1],c=r[i+2],d=r[i+3],e=r[i+4],f=r[i+5],g=r[i+6],h=r[i+7],j=r[i+8];
+    v6+=a*(e*j-f*h)-b*(d*j-f*g)+c*(d*h-e*g);
+  }
+  p.vol=Math.abs(v6)/6;
+  if(!gl)return;
+  const cen=new Float32Array(r.length);
+  for(let i=0;i<r.length;i++)cen[i]=r[i]-p.c[i%3];
+  if(p.mesh){G.remove(p.mesh);p.geo.dispose();p.mesh.material.dispose();}
+  p.geo=new THREE.BufferGeometry();
+  p.geo.setAttribute('position',new THREE.BufferAttribute(cen,3));
+  p.geo.computeVertexNormals();
+  p.mesh=new THREE.Mesh(p.geo,new THREE.MeshStandardMaterial({color:p.color,roughness:.55,metalness:.05}));
+  p.mesh.userData.part=p;G.add(p.mesh);
+}
+function addPart(pos,name){
+  const p={name,orig:pos,sc:[1,1,1],color:hex(PAL[cnt++%PAL.length]),vis:true};
+  buildPart(p);parts.push(p);
+}
+function boxOf(p){
+  const lo=[],hi=[];
+  for(let k=0;k<3;k++){const h=p.rs[k]*U[src]*p.sc[k]/2,c=p.c[k]*U[src];lo.push(c-h);hi.push(c+h);}
+  return [lo,hi];
+}
+function layout(){
+  const vis=parts.filter(p=>p.vis);
+  if(!vis.length)return null;
+  const mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];
+  vis.forEach(p=>{const [lo,hi]=boxOf(p);for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],lo[k]*gs[k]);mx[k]=Math.max(mx[k],hi[k]*gs[k]);}});
+  const off=[-(mn[0]+mx[0])/2,-(mn[1]+mx[1])/2,-mn[2]];
+  return {off,all:[mn.map((v,k)=>v+off[k]),mx.map((v,k)=>v+off[k])]};
+}
+function tbox(L){
+  if(!sel)return L.all;
+  const [lo,hi]=boxOf(sel);
+  return [lo.map((v,k)=>v*gs[k]+L.off[k]),hi.map((v,k)=>v*gs[k]+L.off[k])];
+}
+
+/* drawing */
+function render(){
+  if(!gl||!Lc)return;
+  const [mn,mx]=Lc.all,w=mx[0]-mn[0],d=mx[1]-mn[1],h=mx[2]-mn[2],r=Math.max(w,d,h,1)*2.6*zm;
+  cam.position.set(r*Math.sin(ph)*Math.cos(th),r*Math.sin(ph)*Math.sin(th),h/2+r*Math.cos(ph));
+  cam.lookAt(0,0,h/2);
+  renderer.render(scene,cam);
+  const [a,b]=Tb;
+  [['#lx',[(a[0]+b[0])/2,a[1],a[2]]],['#ly',[b[0],(a[1]+b[1])/2,a[2]]],['#lz',[a[0],a[1],(a[2]+b[2])/2]]].forEach(([s,p])=>{
+    const v=new THREE.Vector3(...p).project(cam);
+    $(s).style.transform=`translate(${(v.x*.5+.5)*W}px,${(-v.y*.5+.5)*H}px) translate(-50%,-50%)`;
+  });
+}
+function sceneBits(){
+  if(!gl)return;
+  [box,grid].forEach(o=>o&&scene.remove(o));box=grid=null;
+  if(!Lc)return;
+  G.scale.set(...gs);G.position.set(...Lc.off);
+  const u=U[src];
+  parts.forEach(p=>{
+    p.mesh.visible=p.vis;
+    p.mesh.position.set(p.c[0]*u,p.c[1]*u,p.c[2]*u);
+    p.mesh.scale.set(p.sc[0]*u,p.sc[1]*u,p.sc[2]*u);
+    p.mesh.material.emissive.setHex(p===sel?0x262626:0);
+  });
+  const [a,b]=Tb,[mn,mx]=Lc.all;
+  box=new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(...a),new THREE.Vector3(...b)),0x35c3d3);
+  scene.add(box);
+  grid=new THREE.GridHelper(Math.max(mx[0]-mn[0],mx[1]-mn[1],1)*2.4,20,0x8899a6,0x8899a6);
+  grid.rotation.x=Math.PI/2;grid.material.transparent=true;grid.material.opacity=.3;
+  scene.add(grid);
+  render();
+}
+function plate(){
+  const v=$('#bv').value;
+  if(!v)return null;
+  return v==='custom'?[+$('#bx').value,+$('#by').value,+$('#bz').value]:v.split(',').map(Number);
+}
+
+/* UI */
+function updateUI(skip){
+  $('#ctl').classList.toggle('off',!parts.length);
+  $('#empty').style.display=parts.length?'none':'';
+  const tris=parts.reduce((s,p)=>s+p.raw.length/9,0);
+  $('#info').textContent=parts.length?`${parts.length} part${parts.length>1?'s':''}, ${tris.toLocaleString()} triangles`:'No model loaded';
+  Lc=parts.length?layout():null;
+  ['#lx','#ly','#lz'].forEach(s=>$(s).style.display=Lc?'':'none');
+  if(!Lc){Tb=null;sceneBits();$('#vol').textContent='–';$('#fitmsg').textContent='';return;}
+  Tb=tbox(Lc);
+  const s=Tb[1].map((v,k)=>v-Tb[0][k]),f=sel?sel.sc:gs;
+  ['x','y','z'].forEach((a,i)=>{
+    if(a!==skip)$('#d'+a).value=fmt(s[i]/U[disp]);
+    $('#l'+a).textContent=fmt(s[i]/U[disp])+' '+disp;
+    $('#u'+a).textContent=disp;
+  });
+  const uni=f[0]===f[1]&&f[1]===f[2];
+  if(skip!=='pct')$('#pct').value=uni?parseFloat((f[0]*100).toFixed(2)):'';
+  $('#pct').placeholder=uni?'':'mixed';
+  $('#th').textContent=sel?sel.name:'whole assembly';
+  const list=sel?[sel]:parts.filter(p=>p.vis);
+  const v=list.reduce((t,p)=>t+p.vol*Math.pow(U[src],3)*prod(p.sc),0)*prod(gs)/1000;
+  $('#vol').textContent=parseFloat(v.toFixed(2))+' cm³';
+  const b=plate(),fm=$('#fitmsg'),A=Lc.all[1].map((x,k)=>x-Lc.all[0][k]);
+  $('#fit').disabled=!b;
+  if(!b)fm.textContent='';
+  else{
+    const over=['X','Y','Z'].map((n,i)=>A[i]>b[i]+1e-6?`${n} +${fmt((A[i]-b[i])/U[disp])} ${disp}`:null).filter(Boolean);
+    fm.className='stat '+(over.length?'bad':'ok');
+    fm.textContent=over.length?'Assembly too big: '+over.join(', '):'Assembly fits the build plate';
+  }
+  sceneBits();
+}
+function renderOutliner(){
+  const ul=$('#outl');ul.textContent='';
+  const row=(p)=>{
+    const li=document.createElement('li');
+    li.className='orow'+(sel===p?' on':'')+(p&&!p.vis?' hid':'');
+    li.tabIndex=0;
+    li.onclick=()=>{sel=p;renderOutliner();updateUI();};
+    li.onkeydown=e=>{if(e.key==='Enter'&&e.target===li)li.click();};
+    const nm=document.createElement('span');
+    if(!p){
+      const sw=document.createElement('div');sw.className='sw';li.append(sw);
+      nm.textContent='Whole assembly';li.append(nm);
+    }else{
+      const c=document.createElement('input');c.type='color';c.value=p.color;c.setAttribute('aria-label','Color of '+p.name);
+      c.onclick=e=>e.stopPropagation();
+      c.oninput=()=>{p.color=c.value;if(gl){p.mesh.material.color.set(c.value);render();}};
+      nm.textContent=p.name;li.append(c,nm);
+      const eye=document.createElement('button');eye.textContent=p.vis?'Hide':'Show';
+      eye.onclick=e=>{e.stopPropagation();p.vis=!p.vis;renderOutliner();updateUI();};
+      const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','Remove '+p.name);
+      x.onclick=e=>{
+        e.stopPropagation();
+        if(gl){G.remove(p.mesh);p.geo.dispose();p.mesh.material.dispose();}
+        parts=parts.filter(q=>q!==p);if(sel===p)sel=null;renderOutliner();updateUI();
+      };
+      li.append(eye,x);
+    }
+    ul.append(li);
+  };
+  row(null);parts.forEach(row);
+}
+
+/* parsing */
+function parseSTL(buf){
+  const dv=new DataView(buf);
+  if(buf.byteLength>=84){
+    const n=dv.getUint32(80,true);
+    if(84+n*50===buf.byteLength){
+      const out=new Float32Array(n*9);let o=84;
+      for(let t=0;t<n;t++){o+=12;for(let k=0;k<9;k++){out[t*9+k]=dv.getFloat32(o,true);o+=4;}o+=2;}
+      return out;
+    }
+  }
+  const txt=new TextDecoder().decode(buf),a=[],re=/vertex\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)\s+([-+0-9.eE]+)/g;let m;
+  while((m=re.exec(txt)))a.push(+m[1],+m[2],+m[3]);
+  return Float32Array.from(a.slice(0,a.length-a.length%9));
+}
+function parseOBJ(t){
+  const v=[],gr=[];let cur=null;
+  const grp=name=>{cur={name,o:[]};gr.push(cur);};
+  for(const line of t.split('\n')){
+    if(line.startsWith('o ')||line.startsWith('g ')){
+      const nm=line.slice(2).trim()||'part';
+      if(cur&&!cur.o.length)cur.name=nm;else grp(nm);
+    }else if(line.startsWith('v ')){const p=line.trim().split(/\s+/);v.push(+p[1],+p[2],+p[3]);}
+    else if(line.startsWith('f ')){
+      if(!cur)grp('mesh');
+      const idx=line.trim().split(/\s+/).slice(1).map(s=>{const i=parseInt(s);return i<0?v.length/3+i:i-1;});
+      for(let k=1;k<idx.length-1;k++)for(const q of [idx[0],idx[k],idx[k+1]])cur.o.push(v[q*3],v[q*3+1],v[q*3+2]);
+    }
+  }
+  return gr.filter(g=>g.o.length>=9).map(g=>({name:g.name,pos:Float32Array.from(g.o)}));
+}
+async function openFiles(files){
+  const bad=[];let added=0;
+  const first=!parts.length;
+  for(const f of files){
+    const base=f.name.replace(/\.[^.]+$/,'');
+    try{
+      const buf=await f.arrayBuffer();
+      let list;
+      if(f.name.toLowerCase().endsWith('.obj')){
+        list=parseOBJ(new TextDecoder().decode(buf));
+        if(list.length===1)list[0].name=base;
+      }else{const pos=parseSTL(buf);list=pos.length>=9?[{name:base,pos}]:[];}
+      if(!list.length)throw 0;
+      list.forEach(g=>{addPart(g.pos,g.name);added++;});
+    }catch(e){bad.push(f.name);}
+  }
+  $('#note').textContent=bad.length?`Couldn’t read triangles from: ${bad.join(', ')}. Use binary or ASCII STL, or OBJ.`:'';
+  if(first)zm=1;
+  renderOutliner();updateUI();
+}
+
+/* export */
+const T=new Uint32Array(256).map((_,n)=>{let c=n;for(let k=0;k<8;k++)c=(c>>>1)^(0xEDB88320&-(c&1));return c>>>0;});
+const crc32=u=>{let c=-1;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return(~c)>>>0;};
+function stlBytes(p){
+  const r=p.raw,n=r.length/9,u=U[src],b=new ArrayBuffer(84+n*50),dv=new DataView(b),q=new Array(9);
+  dv.setUint32(80,n,true);let o=84;
+  for(let t=0;t<n;t++){
+    for(let k=0;k<9;k++){const j=k%3;q[k]=((r[t*9+k]-p.c[j])*p.sc[j]+p.c[j])*u*gs[j]+Lc.off[j];}
+    const ux=q[3]-q[0],uy=q[4]-q[1],uz=q[5]-q[2],vx=q[6]-q[0],vy=q[7]-q[1],vz=q[8]-q[2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx,l=Math.hypot(nx,ny,nz)||1;
+    [nx/l,ny/l,nz/l,...q].forEach(x=>{dv.setFloat32(o,x,true);o+=4;});o+=2;
+  }
+  return new Uint8Array(b);
+}
+function zip(entries){
+  const body=[],cds=[],enc=new TextEncoder();let off=0,cdSize=0;
+  entries.forEach(({name,u8})=>{
+    const nm=enc.encode(name),crc=crc32(u8),n=u8.length;
+    const lh=new DataView(new ArrayBuffer(30)),cd=new DataView(new ArrayBuffer(46));
+    lh.setUint32(0,0x04034b50,true);lh.setUint16(4,20,true);lh.setUint16(6,0x0800,true);lh.setUint16(12,0x21,true);
+    lh.setUint32(14,crc,true);lh.setUint32(18,n,true);lh.setUint32(22,n,true);lh.setUint16(26,nm.length,true);
+    cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint16(8,0x0800,true);cd.setUint16(14,0x21,true);
+    cd.setUint32(16,crc,true);cd.setUint32(20,n,true);cd.setUint32(24,n,true);cd.setUint16(28,nm.length,true);cd.setUint32(42,off,true);
+    body.push(lh,nm,u8);cds.push(cd,nm);off+=30+nm.length+n;cdSize+=46+nm.length;
+  });
+  const eo=new DataView(new ArrayBuffer(22));
+  eo.setUint32(0,0x06054b50,true);eo.setUint16(8,entries.length,true);eo.setUint16(10,entries.length,true);eo.setUint32(12,cdSize,true);eo.setUint32(16,off,true);
+  return new Blob([...body,...cds,eo]);
+}
+async function save(){
+  const vis=parts.filter(p=>p.vis);
+  if(!vis.length||!Lc)return;
+  if(!dlcap){$('#note').textContent='Saving isn’t available in this view. Apply the scale % shown for each part in your slicer instead.';return;}
+  const [w,d,h]=Lc.all[1].map((x,k)=>Math.round(x-Lc.all[0][k]));
+  const base=`${vis[0].name}${vis.length>1?'_assembly':''}_${w}x${d}x${h}mm`;
+  const entries=vis.map((p,i)=>({name:(vis.length>1?(i+1)+'_':'')+p.name.replace(/[\\/:*?"<>|]/g,'_')+'.stl',u8:stlBytes(p)}));
+  try{await dlcap.save({filename:base+'.zip',data:zip(entries)});$('#note').textContent='Saved '+base+'.zip';}
+  catch(e){if(!e||e.code!=='declined')$('#note').textContent='Couldn’t save the file ('+((e&&e.code)||'error')+').';}
+}
+
+/* events */
+$('#open').onclick=$('#open2').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{openFiles([...e.target.files]);e.target.value='';};
+$('#sample').onclick=()=>{
+  const mk=(g,n)=>addPart(Float32Array.from(g.toNonIndexed().attributes.position.array),n);
+  mk(new THREE.BoxGeometry(40,30,20).translate(0,0,10),'base-box');
+  mk(new THREE.SphereGeometry(10,32,16).translate(0,0,30),'sphere-top');
+  mk(new THREE.CylinderGeometry(6,6,20,32).rotateX(Math.PI/2).translate(35,0,10),'peg');
+  zm=1;renderOutliner();updateUI();
+};
+$('#clear').onclick=()=>{
+  if(gl)parts.forEach(p=>{G.remove(p.mesh);p.geo.dispose();p.mesh.material.dispose();});
+  parts=[];sel=null;gs=[1,1,1];cnt=0;$('#note').textContent='';renderOutliner();updateUI();
+};
+const st=$('#stage');
+['dragenter','dragover'].forEach(t=>st.addEventListener(t,e=>{e.preventDefault();st.classList.add('drag');}));
+['dragleave','drop'].forEach(t=>st.addEventListener(t,e=>{e.preventDefault();st.classList.remove('drag');}));
+st.addEventListener('drop',e=>openFiles([...e.dataTransfer.files]));
+$('#seg').onclick=e=>{
+  const u=e.target.dataset.u;if(!u)return;
+  disp=u;[...$('#seg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===u));updateUI();
+};
+const resetScales=()=>{parts.forEach(p=>p.sc=[1,1,1]);gs=[1,1,1];};
+$('#src').onchange=e=>{src=e.target.value;resetScales();updateUI();};
+$('#up').onchange=()=>{parts.forEach(buildPart);resetScales();updateUI();};
+['x','y','z'].forEach((a,i)=>$('#d'+a).addEventListener('input',e=>{
+  const v=parseFloat(e.target.value);if(!(v>0)||!Tb)return;
+  const f=v*U[disp]/(Tb[1][i]-Tb[0][i]),t=sel?sel.sc:gs;
+  if($('#lock').checked)for(let k=0;k<3;k++)t[k]*=f;else t[i]*=f;
+  updateUI(a);
+}));
+$('#lock').onchange=()=>updateUI();
+$('#pct').addEventListener('input',e=>{const v=parseFloat(e.target.value);if(!(v>0))return;(sel?sel.sc:gs).fill(v/100);updateUI('pct');});
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{(sel?sel.sc:gs).fill(+b.dataset.s);updateUI();});
+$('#bv').onchange=()=>{$('#cust').classList.toggle('on',$('#bv').value==='custom');updateUI();};
+['#bx','#by','#bz'].forEach(s=>$(s).addEventListener('input',()=>updateUI()));
+$('#fit').onclick=()=>{
+  const b=plate();if(!b||!Lc)return;
+  const A=Lc.all[1].map((x,k)=>x-Lc.all[0][k]),f=Math.min(b[0]/A[0],b[1]/A[1],b[2]/A[2]);
+  gs=gs.map(v=>v*f);updateUI();
+};
+$('#save').onclick=save;
+$('#reset').onclick=()=>{th=-0.8;ph=1.1;zm=1;render();};
+
+let drag=null,down=null;
+cvw.addEventListener('pointerdown',e=>{drag=[e.clientX,e.clientY];down=[e.clientX,e.clientY];cvw.setPointerCapture(e.pointerId);});
+cvw.addEventListener('pointermove',e=>{
+  if(!drag)return;
+  th-=(e.clientX-drag[0])*.008;ph=Math.min(3,Math.max(.1,ph-(e.clientY-drag[1])*.008));
+  drag=[e.clientX,e.clientY];render();
+});
+cvw.addEventListener('pointerup',e=>{
+  if(drag&&gl&&Lc&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<4){
+    const r=cvw.getBoundingClientRect();
+    ray.setFromCamera({x:((e.clientX-r.left)/W)*2-1,y:-((e.clientY-r.top)/H)*2+1},cam);
+    const hit=ray.intersectObjects(parts.filter(p=>p.vis).map(p=>p.mesh))[0];
+    sel=hit?hit.object.userData.part:null;renderOutliner();updateUI();
+  }
+  drag=null;
+});
+cvw.addEventListener('wheel',e=>{e.preventDefault();zm=Math.min(4,Math.max(.25,zm*Math.exp(e.deltaY*.001)));render();},{passive:false});
+new ResizeObserver(()=>{
+  W=cvw.clientWidth||1;H=cvw.clientHeight||1;
+  if(gl){renderer.setSize(W,H);cam.aspect=W/H;cam.updateProjectionMatrix();render();}
+}).observe(cvw);
+
+renderOutliner();updateUI();
+try{claude.use('downloads').then(d=>{dlcap=d;}).catch(()=>{});}catch(e){}
+</script>
+</body>
+</html>
