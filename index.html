@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PRINT CHECK</title>
+<title>Print Scaler</title>
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <style>
@@ -69,7 +69,7 @@ select,input[type=number]{background:var(--bg);border:1px solid var(--line);bord
 </head>
 <body>
 <div class="app">
-<header><h1>PRINTING SCALER & CHECKER</h1><p>Open one or more STL or OBJ files, then set each part’s real size from its bounding box.</p><p>Made with love by ThaKumara</p></header>
+<header><h1>Print Scaler</h1><p>Open one or more STL or OBJ files, then set each part’s real size from its bounding box.</p></header>
 
 <div class="stage" id="stage">
   <div id="cv"></div>
@@ -126,8 +126,9 @@ select,input[type=number]{background:var(--bg);border:1px solid var(--line);bord
     </div>
     <div class="sec">
       <div class="row" style="justify-content:space-between"><span class="muted">Volume</span><span class="stat" id="vol">–</span></div>
-      <div class="row" style="margin-top:10px"><button class="pri" id="save" style="flex:1">Save scaled STLs (zip)</button></div>
-      <div class="muted" style="margin-top:6px">One STL per visible part, in mm, positioned together on the plate. Hidden parts are skipped.</div>
+      <div class="row" style="margin-top:10px"><button class="pri" id="save" style="flex:1">Save scaled STL</button></div>
+      <div class="muted" style="margin-top:6px">Saved in mm, positioned on the plate. One part saves as an .stl file; several parts save as a zip with one STL each. Hidden parts are skipped.</div>
+      <div class="muted" id="savemsg" role="status" style="margin-top:6px"></div>
     </div>
   </div>
 </div>
@@ -390,12 +391,20 @@ function zip(entries){
 async function save(){
   const vis=parts.filter(p=>p.vis);
   if(!vis.length||!Lc)return;
-  if(!dlcap){$('#note').textContent='Saving isn’t available in this view. Apply the scale % shown for each part in your slicer instead.';return;}
+  const sm=m=>{$('#savemsg').textContent=m;};
+  let dc=dlcap;
+  try{if(!dc&&typeof claude!=='undefined')dc=dlcap=await claude.use('downloads');}catch(e){}
+  let direct=false;
+  if(!dc){direct=true;dc={save:async({filename,data})=>{const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=filename;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);}};}
+  sm('Preparing files…');
   const [w,d,h]=Lc.all[1].map((x,k)=>Math.round(x-Lc.all[0][k]));
   const base=`${vis[0].name}${vis.length>1?'_assembly':''}_${w}x${d}x${h}mm`;
-  const entries=vis.map((p,i)=>({name:(vis.length>1?(i+1)+'_':'')+p.name.replace(/[\\/:*?"<>|]/g,'_')+'.stl',u8:stlBytes(p)}));
-  try{await dlcap.save({filename:base+'.zip',data:zip(entries)});$('#note').textContent='Saved '+base+'.zip';}
-  catch(e){if(!e||e.code!=='declined')$('#note').textContent='Couldn’t save the file ('+((e&&e.code)||'error')+').';}
+  const mkEntries=()=>vis.map((p,i)=>({name:(vis.length>1?(i+1)+'_':'')+p.name.replace(/[\\/:*?"<>|]/g,'_')+'.stl',u8:stlBytes(p)}));
+  try{
+    if(direct&&vis.length===1){await dc.save({filename:base+'.stl',data:new Blob([stlBytes(vis[0])])});sm('Saved '+base+'.stl');}
+    else{await dc.save({filename:base+'.zip',data:zip(mkEntries())});sm('Saved '+base+'.zip'+(direct?'':'. Unzip it to get the STL files.'));}
+  }
+  catch(e){sm(e&&e.code==='declined'?'Save was cancelled.':'Couldn’t save the file ('+((e&&(e.code||e.message))||'unknown error')+').');}
 }
 
 /* events */
