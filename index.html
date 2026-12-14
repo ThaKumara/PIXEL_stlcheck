@@ -152,7 +152,7 @@ input[type=range]{width:100%;accent-color:var(--lime)}
       <div class="row"><span class="muted">Files were made in</span>
         <select id="src"><option value="mm">mm</option><option value="cm">cm</option><option value="in">inch</option><option value="m">m</option></select>
         <span class="muted">Up axis</span>
-        <select id="up" aria-label="Up axis"><option value="y">ZBrush / Maya view (Y up)</option><option value="z">STL / Blender view (Z up)</option></select></div>
+        <select id="up" aria-label="Up axis"><option value="y">ZBrush / Maya view (Y up)</option><option value="ny">ZBrush / Maya view (-Y up)</option><option value="z">STL / Blender view (Z up)</option></select></div>
     </div>
     </div>
     <div class="tabpane" id="t-size" role="tabpanel" aria-labelledby="tb-size" hidden>
@@ -251,7 +251,7 @@ const prod=a=>a[0]*a[1]*a[2];
 /* geometry + layout */
 function buildPart(p){
   let r=p.orig;
-  if($('#up').value==='y'){r=new Float32Array(p.orig.length);for(let i=0;i<r.length;i+=3){r[i]=p.orig[i];r[i+1]=-p.orig[i+2];r[i+2]=p.orig[i+1];}}
+  {const up=$('#up').value;if(up==='y'||up==='ny'){const o=p.orig,n=up==='ny';r=new Float32Array(o.length);for(let i=0;i<r.length;i+=3){r[i]=n?-o[i]:o[i];r[i+1]=-o[i+2];r[i+2]=n?-o[i+1]:o[i+1];}}}
   p.raw=r;
   const mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];
   for(let i=0;i<r.length;i+=3)for(let k=0;k<3;k++){const v=r[i+k];if(v<mn[k])mn[k]=v;if(v>mx[k])mx[k]=v;}
@@ -629,7 +629,7 @@ async function save(){
 $('#open').onclick=$('#open2').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{openFiles([...e.target.files]);e.target.value='';};
 $('#sample').onclick=()=>{
-  const toFile=a=>{if($('#up').value!=='y')return a;const o=new Float32Array(a.length);for(let i=0;i<a.length;i+=3){o[i]=a[i];o[i+1]=a[i+2];o[i+2]=-a[i+1];}return o;};
+  const toFile=a=>{const up=$('#up').value;if(up==='z')return a;const n=up==='ny',o=new Float32Array(a.length);for(let i=0;i<a.length;i+=3){o[i]=n?-a[i]:a[i];o[i+1]=n?-a[i+2]:a[i+2];o[i+2]=-a[i+1];}return o;};
   const mk=(g,n)=>addPart(toFile(Float32Array.from(g.toNonIndexed().attributes.position.array)),n);
   mk(new THREE.BoxGeometry(40,30,20).translate(0,0,10),'base-box');
   mk(new THREE.SphereGeometry(10,32,16).translate(0,0,30),'sphere-top');
@@ -754,7 +754,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&ruler.length&&!ruler[ruler.length-1].locked){ruler.pop();updateUI();}
 });
 const root=document.documentElement;
-try{const u0=localStorage.getItem('ps-up');if(u0==='y'||u0==='z')$('#up').value=u0;}catch(e){}
+try{const u0=localStorage.getItem('ps-up');if(u0==='y'||u0==='ny'||u0==='z')$('#up').value=u0;}catch(e){}
 try{const th0=localStorage.getItem('ps-theme');if(th0)root.dataset.theme=th0;}catch(e){}
 $('#theme').onclick=()=>{const t=root.dataset.theme==='light'?'dark':'light';root.dataset.theme=t;try{localStorage.setItem('ps-theme',t);}catch(e){}redrawGizmo();};
 redrawGizmo();try{document.fonts.ready.then(redrawGizmo);}catch(e){}
