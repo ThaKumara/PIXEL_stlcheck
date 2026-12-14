@@ -86,6 +86,17 @@ input[type=range]{width:100%;accent-color:var(--lime)}
 .av.all{background:var(--forest);color:var(--forest-ink);font-size:11px}
 .av input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;padding:0;border:0}
 .hint{position:absolute;left:14px;bottom:10px;font-size:12px;color:var(--muted);pointer-events:none}
+#plabs{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.plab{color:var(--ink);text-align:center;border-radius:12px;line-height:1.25;padding:3px 9px}
+.plab .pn{font:600 11px "Instrument Sans",system-ui,sans-serif;opacity:.8}
+.plab.on{outline:2px solid var(--lime)}
+.dhead,.drow{display:grid;grid-template-columns:32px minmax(0,1fr) repeat(3,58px);gap:6px;align-items:center}
+.dhead{padding:0 10px 4px;font:500 12px "JetBrains Mono",ui-monospace,monospace;color:var(--muted)}
+.dhead>span:nth-child(n+3){text-align:right}
+.drow{padding:7px 10px;margin-bottom:6px;border:1px solid transparent;border-radius:14px;background:var(--panel2);cursor:pointer}
+.drow:hover{border-color:var(--line)}.drow.on{border-color:var(--lime)}.drow.hid{opacity:.5}
+.drow>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dnum{font:500 12px "JetBrains Mono",ui-monospace,monospace;text-align:right}
 @media (max-width:900px){.app{grid-template-columns:1fr;padding:12px}.stage{height:60vw;min-height:300px}}
 </style>
 </head>
@@ -100,6 +111,7 @@ input[type=range]{width:100%;accent-color:var(--lime)}
 
 <div class="stage" id="stage">
   <div id="cv" tabindex="0" aria-label="3D view. In ruler mode, press Enter to confirm the current point."></div>
+  <div id="plabs"></div>
   <div class="lab" id="lx" style="color:var(--ax)"></div>
   <div class="lab" id="ly" style="color:var(--ay)"></div>
   <div class="lab" id="lz" style="color:var(--az)"></div>
@@ -127,19 +139,20 @@ input[type=range]{width:100%;accent-color:var(--lime)}
       <button role="tab" id="tb-parts" data-t="parts" aria-selected="true" aria-controls="t-parts">Parts</button>
       <button role="tab" id="tb-size" data-t="size" aria-selected="false" tabindex="-1" aria-controls="t-size">Size</button>
       <button role="tab" id="tb-ruler" data-t="ruler" aria-selected="false" tabindex="-1" aria-controls="t-ruler">Ruler</button>
-      <button role="tab" id="tb-fit" data-t="fit" aria-selected="false" tabindex="-1" aria-controls="t-fit">Fit check</button>
+      <button role="tab" id="tb-dims" data-t="dims" aria-selected="false" tabindex="-1" aria-controls="t-dims">Dimensions</button>
     </div>
     <div class="tabpane" id="t-parts" role="tabpanel" aria-labelledby="tb-parts">
     <div class="sec">
       <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Parts</h2><button id="clear">Clear all</button></div>
       <ul class="outl" id="outl"></ul>
+      <div class="row" style="margin-top:8px"><button id="rmsel" disabled style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Remove selected part</button></div>
     </div>
     <div class="sec">
       <h2>Import settings</h2>
       <div class="row"><span class="muted">Files were made in</span>
         <select id="src"><option value="mm">mm</option><option value="cm">cm</option><option value="in">inch</option><option value="m">m</option></select>
         <span class="muted">Up axis</span>
-        <select id="up"><option value="z">Z</option><option value="y">Y (Maya)</option></select></div>
+        <select id="up" aria-label="Up axis"><option value="y">ZBrush / Maya view (Y up)</option><option value="z">STL / Blender view (Z up)</option></select></div>
     </div>
     </div>
     <div class="tabpane" id="t-size" role="tabpanel" aria-labelledby="tb-size" hidden>
@@ -175,13 +188,13 @@ input[type=range]{width:100%;accent-color:var(--lime)}
       <div class="row" id="rcal" style="margin-top:8px;display:none"><span class="muted">Real length</span><input id="rreal" type="number" step="any" min="0" style="width:96px"><span id="ru" class="muted">mm</span><button id="rapply">Apply scale</button></div>
     </div>
     </div>
-    <div class="tabpane" id="t-fit" role="tabpanel" aria-labelledby="tb-fit" hidden>
+    <div class="tabpane" id="t-dims" role="tabpanel" aria-labelledby="tb-dims" hidden>
     <div class="sec">
-      <h2>Print fit check</h2>
-      <div class="row"><span class="muted">Inflate</span><input id="inf" type="number" step="0.1" min="0" value="1.5" style="width:80px" aria-label="Inflate percent"><span>%</span><button class="pri" id="runfit">Run check</button></div>
-      <div class="muted" style="margin-top:6px">Every surface grows outward by half of this % of the part’s longest side (like growing the part by the full %). Overlapping areas turn red.</div>
-      <div class="stat" id="fitres" style="margin-top:6px"></div>
-      <label class="chk"><input type="checkbox" id="showorig"> Show original mesh</label>
+      <h2>Dimensions per part</h2>
+      <div class="muted" style="margin-bottom:8px">Bounding box size of each part. Click a row to select it.</div>
+      <div class="dhead"><span></span><span>Part (<span id="dunit">mm</span>)</span><span style="color:var(--ax)">X</span><span style="color:var(--ay)">Y</span><span style="color:var(--az)">Z</span></div>
+      <ul class="outl" id="dlist"></ul>
+      <label class="chk"><input type="checkbox" id="showdims" checked> Show a box and size on each part in the view</label>
     </div>
     <div class="sec">
       <h2>Explode view</h2>
@@ -208,8 +221,9 @@ const inkFor=h=>{const n=parseInt(h.slice(1),16),r=n>>16,g=(n>>8)&255,b=n&255;re
 let parts=[],sel=null,gs=[1,1,1],src='mm',disp='mm',cnt=0,Lc=null,Tb=null;
 let th=-0.8,ph=1.1,zm=1,gl=true,dlcap=null,W=1,H=1;
 let renderer,scene,cam,G,box=null,grid=null,ray;
-let ruler=[],tool='sel',K=0,rdist=0,fit={fresh:false,sig:null},rm=[],rl=null;
+let ruler=[],tool='sel',K=0,rdist=0,rm=[],rl=null;
 let pan=[0,0,0],gscene,gcam,gray,gcube,gcv=[],gmats=[],gh=-1,gz=false,mode='orbit',moved=0;
+let pbx=[],plabs=[];
 const cvw=$('#cv');
 try{
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -281,6 +295,7 @@ function tbox(L){
   return [lo.map((v,k)=>v*gs[k]+L.off[k]),hi.map((v,k)=>v*gs[k]+L.off[k])];
 }
 
+function pbox(p){const [lo,hi]=boxOf(p);return [lo.map((v,k)=>v*gs[k]+Lc.off[k]+p.e[k]),hi.map((v,k)=>v*gs[k]+Lc.off[k]+p.e[k])];}
 /* drawing */
 function render(){
   if(!gl||!Lc)return;
@@ -300,6 +315,11 @@ function render(){
   $('#lr').style.display=two?'':'none';
   if(two){const m=rm[0].position.clone().add(rm[1].position).multiplyScalar(.5).project(cam);
     $('#lr').style.transform=`translate(${(m.x*.5+.5)*W}px,${(-m.y*.5+.5)*H}px) translate(-50%,-50%)`;}
+  plabs.forEach(({el,pt})=>{
+    const v=new THREE.Vector3(...pt).project(cam);
+    el.style.display=v.z<1?'':'none';
+    el.style.transform=`translate(${(v.x*.5+.5)*W}px,${(-v.y*.5+.5)*H}px) translate(-50%,-115%)`;
+  });
 }
 const GS=104,GM=12,VIEWS=[[0,Math.PI/2],[Math.PI,Math.PI/2],[-Math.PI/2,.1],[-Math.PI/2,3.04],[-Math.PI/2,Math.PI/2],[Math.PI/2,Math.PI/2]];
 function drawGizmo(){
@@ -336,17 +356,28 @@ function snapTo(t1,p1){
 function sceneBits(){
   if(!gl)return;
   [box,grid].forEach(o=>o&&scene.remove(o));box=grid=null;
+  pbx.forEach(o=>scene.remove(o));pbx=[];plabs=[];$('#plabs').textContent='';
   if(!Lc){updateRuler();return;}
   G.scale.set(...gs);G.position.set(...Lc.off);
   const u=U[src],ca=[0,0,(Lc.all[1][2]-Lc.all[0][2])/2];
   parts.forEach(p=>{
     const [lo,hi]=boxOf(p);
     p.e=[0,1,2].map(k=>(((lo[k]+hi[k])/2)*gs[k]+Lc.off[k]-ca[k])*K);
-    p.mesh.visible=p.vis&&(!fit.fresh||$('#showorig').checked);
+    p.mesh.visible=p.vis;
     p.mesh.position.set(p.c[0]*u+p.e[0]/gs[0],p.c[1]*u+p.e[1]/gs[1],p.c[2]*u+p.e[2]/gs[2]);
     p.mesh.scale.set(p.sc[0]*u,p.sc[1]*u,p.sc[2]*u);
     p.mesh.material.emissive.setHex(p===sel?0x262626:0);
-    if(p.im){p.im.visible=p.vis&&fit.fresh;p.im.position.set(p.e[0],p.e[1],p.e[2]);}
+  });
+  if($('#showdims').checked)parts.forEach(p=>{
+    if(!p.vis)return;
+    const [lo,hi]=pbox(p),bx=new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(...lo),new THREE.Vector3(...hi)),p.color);
+    scene.add(bx);pbx.push(bx);
+    const el=document.createElement('div'),n1=document.createElement('div'),n2=document.createElement('div');
+    el.className='lab plab'+(p===sel?' on':'');el.style.borderColor=p.color;
+    n1.className='pn';n1.textContent=p.name;
+    n2.textContent=hi.map((v,k)=>fmt((v-lo[k])/U[disp])).join(' × ')+' '+disp;
+    el.append(n1,n2);$('#plabs').append(el);
+    plabs.push({el,pt:[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,hi[2]]});
   });
   const [a,b]=Tb,[mn,mx]=Lc.all;
   box=new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(...a),new THREE.Vector3(...b)),0x8fdc4a);
@@ -366,13 +397,13 @@ function plate(){
 /* UI */
 function updateUI(skip){
   $('#ctl').classList.toggle('off',!parts.length);
+  $('#rmsel').disabled=!sel;$('#rmsel').textContent=sel?'Remove “'+sel.name+'”':'Remove selected part';
   $('#empty').style.display=parts.length?'none':'';
   const tris=parts.reduce((s,p)=>s+p.raw.length/9,0);
   $('#info').textContent=parts.length?`${parts.length} part${parts.length>1?'s':''}, ${tris.toLocaleString()} triangles`:'No model loaded';
   Lc=parts.length?layout():null;
-  if(fit.sig!==null&&fit.sig!==sigNow())invalidateFit();
   ['#lx','#ly','#lz'].forEach(s=>$(s).style.display=Lc&&K===0?'':'none');
-  if(!Lc){Tb=null;$('#hbig').textContent='No model';sceneBits();$('#vol').textContent='–';$('#fitmsg').textContent='';return;}
+  if(!Lc){Tb=null;$('#hbig').textContent='No model';renderDims();sceneBits();$('#vol').textContent='–';$('#fitmsg').textContent='';return;}
   Tb=tbox(Lc);
   const s=Tb[1].map((v,k)=>v-Tb[0][k]),f=sel?sel.sc:gs;
   ['x','y','z'].forEach((a,i)=>{
@@ -384,7 +415,7 @@ function updateUI(skip){
   if(skip!=='pct')$('#pct').value=uni?parseFloat((f[0]*100).toFixed(2)):'';
   $('#pct').placeholder=uni?'':'mixed';
   $('#th').textContent=sel?sel.name:'whole assembly';$('#ru').textContent=disp;
-  const AA=Lc.all[1].map((x,k)=>x-Lc.all[0][k]);$('#hbig').textContent=AA.map(v=>fmt(v/U[disp])).join(' × ');$('#hunit').textContent=disp;
+  const AA=Lc.all[1].map((x,k)=>x-Lc.all[0][k]);$('#hbig').textContent=AA.map(v=>fmt(v/U[disp])).join(' × ');$('#hunit').textContent=disp;renderDims();
   const list=sel?[sel]:parts.filter(p=>p.vis);
   const v=list.reduce((t,p)=>t+p.vol*Math.pow(U[src],3)*prod(p.sc),0)*prod(gs)/1000;
   $('#vol').textContent=parseFloat(v.toFixed(2))+' cm³';
@@ -397,6 +428,27 @@ function updateUI(skip){
     fm.textContent=over.length?'Assembly too big: '+over.join(', '):'Assembly fits the build plate';
   }
   sceneBits();
+}
+function removePart(p){
+  if(gl){G.remove(p.mesh);p.geo.dispose();p.mesh.material.dispose();}
+  parts=parts.filter(q=>q!==p);if(sel===p)sel=null;renderOutliner();updateUI();
+}
+function renderDims(){
+  const ul=$('#dlist');ul.textContent='';$('#dunit').textContent=disp;
+  if(!parts.length)return;
+  const row=(p,name,color,d,on)=>{
+    const li=document.createElement('li');li.className='drow'+(on?' on':'')+(p&&!p.vis?' hid':'');
+    li.tabIndex=0;li.onclick=()=>{sel=p;renderOutliner();updateUI();};
+    li.onkeydown=e=>{if(e.key==='Enter')li.click();};
+    const av=document.createElement('div'),nm=document.createElement('span');
+    av.className='av'+(p?'':' all');
+    if(p){av.style.background=color;av.style.color=inkFor(color);av.textContent=(name[0]||'?').toUpperCase();}else av.textContent='All';
+    nm.textContent=name;li.append(av,nm);
+    d.forEach(v=>{const c=document.createElement('span');c.className='dnum';c.textContent=fmt(v/U[disp]);li.append(c);});
+    ul.append(li);
+  };
+  if(Lc)row(null,'Whole assembly',null,Lc.all[1].map((x,k)=>x-Lc.all[0][k]),!sel);
+  parts.forEach(p=>row(p,p.name,p.color,p.rs.map((v,k)=>v*U[src]*p.sc[k]*gs[k]),sel===p));
 }
 function renderOutliner(){
   const ul=$('#outl');ul.textContent='';
@@ -419,11 +471,7 @@ function renderOutliner(){
       const eye=document.createElement('button');eye.textContent=p.vis?'Hide':'Show';
       eye.onclick=e=>{e.stopPropagation();p.vis=!p.vis;renderOutliner();updateUI();};
       const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','Remove '+p.name);
-      x.onclick=e=>{
-        e.stopPropagation();invalidateFit();
-        if(gl){G.remove(p.mesh);p.geo.dispose();p.mesh.material.dispose();}
-        parts=parts.filter(q=>q!==p);if(sel===p)sel=null;renderOutliner();updateUI();
-      };
+      x.onclick=e=>{e.stopPropagation();removePart(p);};
       li.append(eye,x);
     }
     ul.append(li);
@@ -431,14 +479,7 @@ function renderOutliner(){
   row(null);parts.forEach(row);
 }
 
-/* ruler + fit check */
-const sigNow=()=>src+'|'+$('#up').value+'|'+gs.join()+'|'+parts.map(p=>p.sc.join()+p.vis+p.raw.length).join(';');
-function invalidateFit(){
-  const had=fit.fresh;
-  parts.forEach(p=>{if(p.im){scene.remove(p.im);p.im.children.forEach(m=>{m.geometry.dispose();m.material.dispose();});p.im=null;}});
-  fit={fresh:false,sig:null};
-  if(had)$('#fitres').textContent='The model changed, so the results were cleared. Run the check again.';
-}
+/* ruler */
 function rulerHint(){
   const n=ruler.length,last=ruler[n-1],h=$('#rhint');
   if(tool!=='ruler')h.textContent='Turn the ruler on, click point A, press Enter, then click point B and press Enter.';
@@ -484,100 +525,6 @@ function updateRuler(){
     $('#lr').textContent=t;
   }else $('#rres').textContent='';
 }
-function inflated(w,d){
-  const n=w.length,nv=n/3,mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];
-  for(let i=0;i<n;i++){const k=i%3;if(w[i]<mn[k])mn[k]=w[i];if(w[i]>mx[k])mx[k]=w[i];}
-  const eps=Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])*1e-5||1e-6;
-  const map=new Map(),ids=new Int32Array(nv),acc=[];
-  for(let t=0;t<nv;t+=3){
-    const i=t*3,ux=w[i+3]-w[i],uy=w[i+4]-w[i+1],uz=w[i+5]-w[i+2],vx=w[i+6]-w[i],vy=w[i+7]-w[i+1],vz=w[i+8]-w[i+2];
-    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;
-    for(let s=0;s<3;s++){
-      const j=i+s*3,key=Math.round(w[j]/eps)+','+Math.round(w[j+1]/eps)+','+Math.round(w[j+2]/eps);
-      let id=map.get(key);if(id===undefined){id=acc.length/3;map.set(key,id);acc.push(0,0,0);}
-      ids[t+s]=id;acc[id*3]+=nx;acc[id*3+1]+=ny;acc[id*3+2]+=nz;
-    }
-  }
-  const out=new Float32Array(n);
-  for(let v=0;v<nv;v++){
-    const id=ids[v]*3,l=Math.hypot(acc[id],acc[id+1],acc[id+2])||1;
-    out[v*3]=w[v*3]+acc[id]/l*d;out[v*3+1]=w[v*3+1]+acc[id+1]/l*d;out[v*3+2]=w[v*3+2]+acc[id+2]/l*d;
-  }
-  return out;
-}
-function mkGrid(P){
-  const nT=P.length/9,mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];
-  for(let i=0;i<P.length;i++){const k=i%3;if(P[i]<mn[k])mn[k]=P[i];if(P[i]>mx[k])mx[k]=P[i];}
-  const N=Math.max(4,Math.min(96,Math.round(Math.sqrt(nT/3)))),sx=(mx[0]-mn[0])/N||1,sy=(mx[1]-mn[1])/N||1,cells=Array.from({length:N*N},()=>[]);
-  for(let t=0;t<nT;t++){
-    const i=t*9;
-    const a=Math.max(0,Math.floor((Math.min(P[i],P[i+3],P[i+6])-mn[0])/sx)),b=Math.min(N-1,Math.floor((Math.max(P[i],P[i+3],P[i+6])-mn[0])/sx));
-    const c=Math.max(0,Math.floor((Math.min(P[i+1],P[i+4],P[i+7])-mn[1])/sy)),e=Math.min(N-1,Math.floor((Math.max(P[i+1],P[i+4],P[i+7])-mn[1])/sy));
-    for(let yy=c;yy<=e;yy++)for(let xx=a;xx<=b;xx++)cells[yy*N+xx].push(t);
-  }
-  return {P,N,mn,mx,sx,sy,cells};
-}
-function inside(g,x,y,z){
-  if(x<g.mn[0]||x>g.mx[0]||y<g.mn[1]||y>g.mx[1]||z<g.mn[2]||z>g.mx[2])return false;
-  const P=g.P,ix=Math.min(g.N-1,Math.floor((x-g.mn[0])/g.sx)),iy=Math.min(g.N-1,Math.floor((y-g.mn[1])/g.sy));
-  let cnt=0;
-  for(const t of g.cells[iy*g.N+ix]){
-    const i=t*9,ax=P[i],ay=P[i+1],az=P[i+2],bx=P[i+3],by=P[i+4],bz=P[i+5],qx=P[i+6],qy=P[i+7],qz=P[i+8];
-    const den=(by-qy)*(ax-qx)+(qx-bx)*(ay-qy);if(Math.abs(den)<1e-12)continue;
-    const l1=((by-qy)*(x-qx)+(qx-bx)*(y-qy))/den,l2=((qy-ay)*(x-qx)+(ax-qx)*(y-qy))/den,l3=1-l1-l2;
-    if(l1<0||l2<0||l3<0)continue;
-    if(l1*az+l2*bz+l3*qz>z)cnt++;
-  }
-  return (cnt&1)===1;
-}
-function runFit(){
-  const vis=parts.filter(p=>p.vis),pct=parseFloat($('#inf').value),fr=$('#fitres');
-  const msg=t=>{fr.className='stat';fr.textContent=t;};
-  if(!gl)return msg('3D engine unavailable.');
-  if(vis.length<2)return msg('Need at least two visible parts to check fitting.');
-  if(!(pct>=0))return msg('Enter an inflate value of 0 or more.');
-  msg('Checking…');
-  setTimeout(()=>{
-    try{
-      invalidateFit();
-      const u=U[src];
-      const inf=vis.map(p=>{
-        const r=p.raw,w=new Float32Array(r.length);
-        for(let i=0;i<r.length;i++){const j=i%3;w[i]=((r[i]-p.c[j])*p.sc[j]+p.c[j])*u*gs[j]+Lc.off[j];}
-        const L=Math.max(...p.rs.map((v,k)=>v*u*p.sc[k]*gs[k]));
-        const P=inflated(w,p.sgn*pct/100*L/2);
-        return {p,P,g:mkGrid(P),hit:new Uint8Array(P.length/9)};
-      });
-      const pairs=new Set();
-      inf.forEach(A=>inf.forEach(B=>{
-        if(A===B)return;
-        const g=B.g,P=A.P,jx=g.sx*.0013,jy=g.sy*.0021;
-        if([0,1,2].some(k=>A.g.mx[k]<g.mn[k]||A.g.mn[k]>g.mx[k]))return;
-        const q=(x,y,z)=>inside(g,x+jx,y+jy,z);
-        let any=false;
-        for(let t=0;t<A.hit.length;t++){
-          const i=t*9;
-          if(q(P[i],P[i+1],P[i+2])||q(P[i+3],P[i+4],P[i+5])||q(P[i+6],P[i+7],P[i+8])||q((P[i]+P[i+3]+P[i+6])/3,(P[i+1]+P[i+4]+P[i+7])/3,(P[i+2]+P[i+5]+P[i+8])/3)){A.hit[t]=1;any=true;}
-        }
-        if(any)pairs.add([A.p.name,B.p.name].sort().join(' × '));
-      }));
-      inf.forEach(({p,P,hit})=>{
-        const nb=hit.reduce((a,b)=>a+b,0),no=hit.length-nb,okA=new Float32Array(no*9),bdA=new Float32Array(nb*9);
-        let io=0,ib=0;
-        for(let t=0;t<hit.length;t++){const s=P.subarray(t*9,t*9+9);if(hit[t]){bdA.set(s,ib);ib+=9;}else{okA.set(s,io);io+=9;}}
-        const grp=new THREE.Group();
-        const mk=(A,color,op)=>{if(!A.length)return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A,3));g.computeVertexNormals();grp.add(new THREE.Mesh(g,new THREE.MeshStandardMaterial({color,roughness:.6,metalness:.05,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide})));};
-        mk(okA,p.color,.35);mk(bdA,0xff2a2a,.85);
-        p.im=grp;scene.add(grp);
-      });
-      fit={fresh:true,sig:sigNow()};
-      fr.className='stat '+(pairs.size?'bad':'ok');
-      fr.textContent=pairs.size?'Collision at +'+pct+'%: '+[...pairs].join(', '):'No collisions at +'+pct+'% inflate.';
-      updateUI();
-    }catch(e){msg('Check failed: '+(e&&e.message||e));}
-  },30);
-}
-
 /* parsing */
 function parseSTL(buf){
   const dv=new DataView(buf);
@@ -682,14 +629,15 @@ async function save(){
 $('#open').onclick=$('#open2').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{openFiles([...e.target.files]);e.target.value='';};
 $('#sample').onclick=()=>{
-  const mk=(g,n)=>addPart(Float32Array.from(g.toNonIndexed().attributes.position.array),n);
+  const toFile=a=>{if($('#up').value!=='y')return a;const o=new Float32Array(a.length);for(let i=0;i<a.length;i+=3){o[i]=a[i];o[i+1]=a[i+2];o[i+2]=-a[i+1];}return o;};
+  const mk=(g,n)=>addPart(toFile(Float32Array.from(g.toNonIndexed().attributes.position.array)),n);
   mk(new THREE.BoxGeometry(40,30,20).translate(0,0,10),'base-box');
   mk(new THREE.SphereGeometry(10,32,16).translate(0,0,30),'sphere-top');
   mk(new THREE.CylinderGeometry(6,6,20,32).rotateX(Math.PI/2).translate(35,0,10),'peg');
   zm=1;pan=[0,0,0];renderOutliner();updateUI();
 };
 $('#clear').onclick=()=>{
-  invalidateFit();ruler=[];
+  ruler=[];
   if(gl)parts.forEach(p=>{G.remove(p.mesh);p.geo.dispose();p.mesh.material.dispose();});
   parts=[];sel=null;gs=[1,1,1];cnt=0;$('#note').textContent='';renderOutliner();updateUI();
 };
@@ -703,7 +651,7 @@ $('#seg').onclick=e=>{
 };
 const resetScales=()=>{parts.forEach(p=>p.sc=[1,1,1]);gs=[1,1,1];};
 $('#src').onchange=e=>{src=e.target.value;resetScales();updateUI();};
-$('#up').onchange=()=>{ruler=[];parts.forEach(buildPart);resetScales();updateUI();};
+$('#up').onchange=()=>{try{localStorage.setItem('ps-up',$('#up').value);}catch(e){}ruler=[];parts.forEach(buildPart);resetScales();updateUI();};
 ['x','y','z'].forEach((a,i)=>$('#d'+a).addEventListener('input',e=>{
   const v=parseFloat(e.target.value);if(!(v>0)||!Tb)return;
   const f=v*U[disp]/(Tb[1][i]-Tb[0][i]),t=sel?sel.sc:gs;
@@ -806,11 +754,12 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&ruler.length&&!ruler[ruler.length-1].locked){ruler.pop();updateUI();}
 });
 const root=document.documentElement;
+try{const u0=localStorage.getItem('ps-up');if(u0==='y'||u0==='z')$('#up').value=u0;}catch(e){}
 try{const th0=localStorage.getItem('ps-theme');if(th0)root.dataset.theme=th0;}catch(e){}
 $('#theme').onclick=()=>{const t=root.dataset.theme==='light'?'dark':'light';root.dataset.theme=t;try{localStorage.setItem('ps-theme',t);}catch(e){}redrawGizmo();};
 redrawGizmo();try{document.fonts.ready.then(redrawGizmo);}catch(e){}
-$('#runfit').onclick=runFit;
-$('#showorig').onchange=()=>updateUI();
+$('#showdims').onchange=()=>updateUI();
+$('#rmsel').onclick=()=>{if(sel)removePart(sel);};
 $('#exp').oninput=e=>{K=e.target.value/100*1.5;$('#expv').textContent=e.target.value+'%';updateUI();};
 
 function showTab(t,focus){
