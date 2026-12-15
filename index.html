@@ -99,8 +99,12 @@ input[type=range]{width:100%;accent-color:var(--lime)}
 .dnum{font:500 12px "JetBrains Mono",ui-monospace,monospace;text-align:right}
 .srow{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;margin-top:8px}
 .srow b{font:500 12px "JetBrains Mono",ui-monospace,monospace;text-align:right}
-.stage.pv .hint,.stage.pv .tools{display:none}
-.stage.pv #cv{cursor:default}
+.stage.pv .tools{display:none}
+.vrow,.vhead{display:grid;grid-template-columns:26px 1fr 1fr 70px;gap:6px;align-items:center;margin-bottom:6px}
+.vhead{font-size:12px;color:var(--muted);margin-bottom:4px}
+.vrow b{text-align:center}
+.vrow input{width:100%;font:500 13px "JetBrains Mono",ui-monospace,monospace}
+.vrow button{padding:4px 10px;font-size:12px}
 @media (max-width:900px){.app{grid-template-columns:1fr;padding:12px}.stage{height:60vw;min-height:300px}}
 </style>
 </head>
@@ -224,6 +228,13 @@ input[type=range]{width:100%;accent-color:var(--lime)}
       <div class="muted" style="margin-top:6px">Separates multiple STL parts in every preview.</div>
     </div>
     <div class="sec">
+      <h2>Angle per view</h2>
+      <div class="muted" style="margin-bottom:8px">Azimuth: 0° Front, 90° Right, 180° Back, 270° Left. Type values for any view, or drag inside a preview. A view you change keeps its angle until you reset it. The other views follow the Start angle and Camera height sliders.</div>
+      <div class="vhead"><span>#</span><span>Azimuth °</span><span>Height °</span><span></span></div>
+      <ul class="outl" id="pvlist"></ul>
+      <div class="row" style="margin-top:8px"><button id="pvreset">Reset all angles</button></div>
+    </div>
+    <div class="sec">
       <h2>Look and export</h2>
       <div class="row"><span class="muted">Background</span><select id="pvbg"><option value="dark">Dark</option><option value="light">Light</option><option value="gray">Gray</option></select>
         <span class="muted">Cell size</span><select id="pvsize"><option value="512">512 px</option><option value="768">768 px</option><option value="1024">1024 px</option></select></div>
@@ -254,7 +265,8 @@ let renderer,scene,cam,G,box=null,grid=null,ray;
 let ruler=[],tool='sel',K=0,rdist=0,rm=[],rl=null;
 let pan=[0,0,0],gscene,gcam,gray,gcube,gcv=[],gmats=[],gh=-1,gz=false,mode='orbit',moved=0;
 let pbx=[],plabs=[];
-let dl,previewOn=false,PK=0,PV={n:4,cam:'persp',margin:12,el:18,start:0,bg:'dark',size:512,labels:true};
+let dl,previewOn=false,PK=0,PV={n:4,cam:'persp',margin:12,el:18,start:0,bg:'dark',size:512,labels:true,ov:{}};
+let pvDrag=null;
 const cvw=$('#cv');
 try{
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -561,12 +573,52 @@ function updateRuler(){
 }
 /* preview sheet */
 const PVBG={dark:0x141c16,light:0xf2f3f1,gray:0x8d9296};
+const viewAngles=(i,n)=>PV.ov[i]||{az:PV.start+i*360/n,el:PV.el};
+function pvGeom(){
+  const n=PV.n,cols=Math.min(4,n),rows=Math.ceil(n/4),cs=Math.max(40,Math.floor(Math.min(W/cols,H/rows)));
+  return {n,cols,rows,cs,ox:Math.floor((W-cs*cols)/2),oy:Math.floor((H-cs*rows)/2)};
+}
+function pvCellAt(e){
+  const g=pvGeom(),r=cvw.getBoundingClientRect(),x=e.clientX-r.left-g.ox,y=e.clientY-r.top-g.oy;
+  if(x<0||y<0)return -1;
+  const c=Math.floor(x/g.cs),rr=Math.floor(y/g.cs);
+  if(c>=g.cols||rr>=g.rows)return -1;
+  const i=rr*4+c;return i<g.n?i:-1;
+}
+const r1=v=>Math.round(v*10)/10;
+function syncRow(i){
+  const li=$('#pvlist [data-i="'+i+'"]');if(!li)return;
+  const A=viewAngles(i,PV.n);
+  li.querySelector('.vaz').value=r1(A.az);li.querySelector('.vel').value=r1(A.el);li.querySelector('button').disabled=!PV.ov[i];
+}
+function pvMove(e){
+  if(!pvDrag)return;
+  const d=pvDrag,A=viewAngles(d.i,PV.n),dx=e.clientX-d.x,dy=e.clientY-d.y;
+  d.x=e.clientX;d.y=e.clientY;
+  PV.ov[d.i]={az:A.az-dx*.5,el:Math.max(-88,Math.min(88,A.el+dy*.4))};
+  syncRow(d.i);render();
+}
+function renderViews(){
+  const ul=$('#pvlist');ul.textContent='';
+  for(let i=0;i<PV.n;i++){
+    const A=viewAngles(i,PV.n),li=document.createElement('li'),nb=document.createElement('b'),az=document.createElement('input'),el=document.createElement('input'),rs=document.createElement('button');
+    li.className='vrow';li.dataset.i=i;nb.textContent=i+1;
+    [az,el].forEach(x=>{x.type='number';x.step='5';});
+    az.className='vaz';az.value=r1(A.az);az.setAttribute('aria-label','View '+(i+1)+' azimuth in degrees');
+    el.className='vel';el.min=-88;el.max=88;el.value=r1(A.el);el.setAttribute('aria-label','View '+(i+1)+' camera height in degrees');
+    rs.textContent='Reset';rs.disabled=!PV.ov[i];
+    const upd=()=>{const a=parseFloat(az.value),b=parseFloat(el.value);if(isNaN(a)||isNaN(b))return;PV.ov[i]={az:a,el:Math.max(-88,Math.min(88,b))};rs.disabled=false;render();};
+    az.oninput=upd;el.oninput=upd;
+    rs.onclick=()=>{delete PV.ov[i];renderViews();render();};
+    li.append(nb,az,el,rs);ul.append(li);
+  }
+}
 function angName(i,n){
-  const a=(((PV.start+i*360/n)%360)+360)%360,r=Math.round(a/90)*90;
+  const a=((viewAngles(i,n).az%360)+360)%360,r=Math.round(a/90)*90;
   return Math.abs(a-r)<.01?['Front','Right','Back','Left'][(r/90)%4]:Math.round(a)+'°';
 }
 function pvCam(i,n,lo,hi){
-  const el=PV.el*Math.PI/180,az=-Math.PI/2+(PV.start+i*360/n)*Math.PI/180;
+  const A=viewAngles(i,n),el=Math.max(-88,Math.min(88,A.el))*Math.PI/180,az=-Math.PI/2+A.az*Math.PI/180;
   const dir=new THREE.Vector3(Math.cos(el)*Math.cos(az),Math.cos(el)*Math.sin(az),Math.sin(el)),fwd=dir.clone().negate();
   const right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,0,1)).normalize(),up=new THREE.Vector3().crossVectors(right,fwd).normalize();
   const c=new THREE.Vector3((lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2),q=[];
@@ -609,8 +661,7 @@ function drawPreview(R,w,h,cs,ox,oy,cols,n,gap){
 }
 function renderPreview(){
   $('#lr').style.display='none';
-  const n=PV.n,cols=Math.min(4,n),rows=Math.ceil(n/4),cs=Math.max(40,Math.floor(Math.min(W/cols,H/rows)));
-  const ox=Math.floor((W-cs*cols)/2),oy=Math.floor((H-cs*rows)/2);
+  const {n,cols,cs,ox,oy}=pvGeom();
   drawPreview(renderer,W,H,cs,ox,oy,cols,n,4);
   const pl=$('#pvlabs');pl.textContent='';
   if(PV.labels)for(let i=0;i<n;i++){
@@ -812,7 +863,7 @@ const hitAt=e=>{
 };
 cvw.addEventListener('contextmenu',e=>e.preventDefault());
 cvw.addEventListener('pointerdown',e=>{
-  if(previewOn)return;
+  if(previewOn){const i=pvCellAt(e);if(i>=0&&e.button===0){pvDrag={i,x:e.clientX,y:e.clientY};cvw.setPointerCapture(e.pointerId);}return;}
   if(e.button===1)e.preventDefault();
   cvw.focus({preventScroll:true});
   if(e.button===0&&gzFace(e)>=0){gz=true;return;}
@@ -821,6 +872,7 @@ cvw.addEventListener('pointerdown',e=>{
   else{mode='multi';moved=99;}
 });
 cvw.addEventListener('pointermove',e=>{
+  if(previewOn){pvMove(e);return;}
   if(!ptrs.has(e.pointerId)){
     if(gz)return;
     const f=gzFace(e);if(f!==gh)setHover(f);
@@ -840,6 +892,7 @@ cvw.addEventListener('pointermove',e=>{
   render();
 });
 const endPtr=e=>{
+  if(previewOn){pvDrag=null;return;}
   if(gz){gz=false;const f=gzFace(e);if(f>=0&&e.type==='pointerup')snapTo(VIEWS[f][0],VIEWS[f][1]);return;}
   if(!ptrs.delete(e.pointerId))return;
   if(e.type==='pointerup'&&e.button===0&&mode==='orbit'&&moved<4&&!ptrs.size&&gl&&Lc){
@@ -882,14 +935,16 @@ $('#theme').onclick=()=>{const t=root.dataset.theme==='light'?'dark':'light';roo
 redrawGizmo();try{document.fonts.ready.then(redrawGizmo);}catch(e){}
 $('#showdims').onchange=()=>updateUI();
 const pvSync=()=>{const c=Math.min(4,PV.n),r=Math.ceil(PV.n/4);$('#pvgrid').textContent=`${r} row${r>1?'s':''} of ${c}`;};
-$('#pvn').oninput=e=>{const v=Math.round(parseFloat(e.target.value));if(!(v>=1))return;PV.n=Math.min(24,v);pvSync();render();};
+$('#pvn').oninput=e=>{const v=Math.round(parseFloat(e.target.value));if(!(v>=1))return;PV.n=Math.min(24,v);pvSync();renderViews();render();};
 $('#pvcam').onclick=e=>{const c=e.target.dataset.c;if(!c)return;PV.cam=c;[...$('#pvcam').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===c));render();};
-[['pvm','margin','%'],['pve','el','°'],['pvs','start','°']].forEach(([id,k,u])=>{$('#'+id).oninput=e=>{PV[k]=+e.target.value;$('#'+id+'v').textContent=e.target.value+u;render();};});
+[['pvm','margin','%'],['pve','el','°'],['pvs','start','°']].forEach(([id,k,u])=>{$('#'+id).oninput=e=>{PV[k]=+e.target.value;$('#'+id+'v').textContent=e.target.value+u;renderViews();render();};});
 $('#pvbg').onchange=e=>{PV.bg=e.target.value;render();};
 $('#pvlab').onchange=e=>{PV.labels=e.target.checked;render();};
 $('#pvsize').onchange=e=>{PV.size=+e.target.value;};
 $('#pvexp').oninput=e=>{PK=e.target.value/100*1.5;$('#pvexpv').textContent=e.target.value+'%';updateUI();};
 $('#pvsave').onclick=savePreview;
+$('#pvreset').onclick=()=>{PV.ov={};renderViews();render();};
+renderViews();
 $('#rmsel').onclick=()=>{if(sel)removePart(sel);};
 $('#exp').oninput=e=>{K=e.target.value/100*1.5;$('#expv').textContent=e.target.value+'%';updateUI();};
 
@@ -897,7 +952,7 @@ function showTab(t,focus){
   document.querySelectorAll('.tabs [role=tab]').forEach(b=>{const on=b.dataset.t===t;b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;if(on&&focus)b.focus();});
   document.querySelectorAll('.tabpane').forEach(p=>{p.hidden=p.id!=='t-'+t;});
   const was=previewOn;previewOn=t==='preview';
-  if(was!==previewOn){$('#stage').classList.toggle('pv',previewOn);updateUI();}
+  if(was!==previewOn){$('#stage').classList.toggle('pv',previewOn);document.querySelector('.hint').textContent=previewOn?'Drag inside a preview to change its angle':'Drag: orbit · Shift or right-drag: pan · Scroll: zoom';updateUI();}
 }
 const tabBtns=[...document.querySelectorAll('.tabs [role=tab]')];
 tabBtns.forEach((b,i)=>{
