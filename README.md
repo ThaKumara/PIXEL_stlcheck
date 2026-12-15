@@ -34,14 +34,6 @@ A browser-based tool for scaling 3D models for printing. Load one or more STL or
 
 **3D view controls:** drag to orbit, hold Shift or use the right mouse button (or two fingers on a touch screen) to pan, scroll to zoom, click a part to select it, and use **Reset view** to return to the default angle. The view cube in the top-left corner shows the current orientation. Click Front, Back, Left, Right, Top or Bottom to snap to that view.
 
-## Hosting on GitHub Pages
-
-1. Put the file in a repository and name it `index.html`.
-2. Open **Settings**, then **Pages**, and deploy from the main branch.
-3. The page will be live at `https://<your-username>.github.io/<repo-name>/`.
-
-You can also just double-click the file to run it locally.
-
 ## Notes and limitations
 
 - Supports binary and ASCII STL, and OBJ. 3MF is not supported.
