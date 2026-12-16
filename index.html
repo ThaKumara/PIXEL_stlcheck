@@ -14,14 +14,14 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *,*::before,*::after{box-sizing:inherit}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Instrument Sans",system-ui,sans-serif}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:10}
-.app{width:min(1280px,calc(100% - 24px));margin:14px auto;padding:18px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:16px;align-items:start;background:var(--shell);border:1px solid var(--line);border-radius:28px}
-header.top{grid-column:1/-1;display:flex;align-items:center;gap:14px}
+.app{margin:8px;padding:14px;height:calc(100vh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));height:calc(100dvh - 16px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));display:grid;grid-template-columns:clamp(340px,23vw,440px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:14px;background:var(--shell);border:1px solid var(--line);border-radius:24px}
+header.top{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
 .logo{width:44px;height:44px;border-radius:50%;background:var(--forest);color:var(--lime);display:grid;place-items:center;font-weight:600;font-size:18px;flex:none}
 header h1{margin:0;font-size:20px;font-weight:500;line-height:1.2}
 header p{margin:0;color:var(--muted);font-size:13px}
 .grow{flex:1}
 .ico{width:42px;height:42px;padding:0;display:grid;place-items:center;font-size:18px}
-.stage{position:relative;height:min(76vh,720px);min-height:340px;background:var(--stage);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.stage{grid-column:2;grid-row:2;position:relative;height:100%;min-height:0;background:var(--stage);border:1px solid var(--line);border-radius:22px;overflow:hidden}
 #cv{position:absolute;inset:0;touch-action:none;cursor:grab}
 #cv:focus{outline:none}
 #cv:focus-visible{outline:2px solid var(--lime);outline-offset:-3px}
@@ -33,11 +33,12 @@ header p{margin:0;color:var(--muted);font-size:13px}
 #empty strong{font-size:18px;font-weight:600}
 #empty span{color:var(--muted)}
 .stage.drag{outline:2px dashed var(--lime);outline-offset:-8px}
-.tools{position:absolute;right:12px;top:12px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:22px;overflow:hidden}
+.tools{position:absolute;right:12px;top:12px;display:flex;gap:8px;align-items:center}
+.tools select{border-radius:999px;padding:8px 12px}
+.panel{grid-column:1;grid-row:2;min-height:0;overflow:auto;scrollbar-width:thin;background:var(--panel);border:1px solid var(--line);border-radius:22px}
 .hero{margin:12px;padding:14px 16px;border-radius:18px;background:var(--forest);color:var(--forest-ink);display:flex;align-items:center;justify-content:space-between;gap:12px}
 .hero .cap,.hero .sub{font-size:12px;opacity:.8}
-.hero .big{font:500 22px "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.02em}
+.hero .big{font:500 19px "JetBrains Mono",ui-monospace,monospace;letter-spacing:-.02em}
 .pill{background:var(--lime);color:var(--lime-ink);border-radius:999px;padding:3px 12px;font-weight:600;font-size:12px}
 .sec{padding:14px 16px;border-top:1px solid var(--line)}
 .sec:first-child,.hero+.sec{border-top:0}
@@ -99,40 +100,32 @@ input[type=range]{width:100%;accent-color:var(--lime)}
 .dnum{font:500 12px "JetBrains Mono",ui-monospace,monospace;text-align:right}
 .srow{display:grid;grid-template-columns:96px 1fr 44px;gap:8px;align-items:center;margin-top:8px}
 .srow b{font:500 12px "JetBrains Mono",ui-monospace,monospace;text-align:right}
-.stage.pv .tools{display:none}
+.stage.pv #reset{display:none}
 .vrow,.vhead{display:grid;grid-template-columns:26px 1fr 1fr 70px;gap:6px;align-items:center;margin-bottom:6px}
 .vhead{font-size:12px;color:var(--muted);margin-bottom:4px}
 .vrow b{text-align:center}
 .vrow input{width:100%;font:500 13px "JetBrains Mono",ui-monospace,monospace}
 .vrow button{padding:4px 10px;font-size:12px}
-@media (max-width:900px){.app{grid-template-columns:1fr;padding:12px}.stage{height:60vw;min-height:300px}}
+header .tabs{padding:0;border:0;margin-left:10px}
+header .tabs button{padding:9px 16px}
+.tabs.off{opacity:.45;pointer-events:none}
+#foot{position:sticky;bottom:0;z-index:2;background:var(--panel)}
+@media (max-width:900px){.app{height:auto;grid-template-columns:1fr;grid-template-rows:auto;padding:12px}.stage,.panel{grid-column:1;grid-row:auto}.stage{order:1;height:60vw;min-height:300px}.panel{order:2;overflow:visible}header .tabs{order:5;flex:1 1 100%;margin-left:0;overflow-x:auto}#foot{position:static}}
 </style>
 </head>
 <body>
 <div class="app">
 <header class="top">
-  <div class="logo">P</div>
-  <div><h1>Print Scaler</h1><p>Size STL / OBJ parts from their bounding box</p></div>
+    <div class="tabs" role="tablist" aria-label="Tools">
+      <button role="tab" id="tb-parts" data-t="parts" aria-selected="true" aria-controls="t-parts">Parts</button>
+      <button role="tab" id="tb-size" data-t="size" aria-selected="false" tabindex="-1" aria-controls="t-size">Size</button>
+      <button role="tab" id="tb-ruler" data-t="ruler" aria-selected="false" tabindex="-1" aria-controls="t-ruler">Ruler</button>
+      <button role="tab" id="tb-dims" data-t="dims" aria-selected="false" tabindex="-1" aria-controls="t-dims" title="Dimensions">Dims</button>
+      <button role="tab" id="tb-preview" data-t="preview" aria-selected="false" tabindex="-1" aria-controls="t-preview">Preview</button>
+    </div>
   <span class="grow"></span>
   <button class="ico" id="theme" aria-label="Switch between dark and light theme" title="Theme">◐</button>
 </header>
-
-<div class="stage" id="stage">
-  <div id="cv" tabindex="0" aria-label="3D view. In ruler mode, press Enter to confirm the current point."></div>
-  <div id="plabs"></div>
-  <div id="pvlabs"></div>
-  <div class="lab" id="lx" style="color:var(--ax)"></div>
-  <div class="lab" id="ly" style="color:var(--ay)"></div>
-  <div class="lab" id="lz" style="color:var(--az)"></div>
-  <div class="lab" id="lr" style="display:none"></div>
-  <div class="tools"><button id="reset">Reset view</button></div>
-  <div class="hint">Drag: orbit · Shift or right-drag: pan · Scroll: zoom</div>
-  <div id="empty">
-    <strong>Drop STL or OBJ files here</strong>
-    <span>Each file becomes a part with its own color and size.</span>
-    <div class="row"><button class="pri" id="open2">Open files</button><button id="sample">Try a sample</button></div>
-  </div>
-</div>
 
 <div class="panel">
   <div class="hero"><div><div class="cap">Assembly size</div><div class="big" id="hbig">No model</div><div class="sub" id="info">No model loaded</div></div><span class="pill" id="hunit">mm</span></div>
@@ -144,13 +137,6 @@ input[type=range]{width:100%;accent-color:var(--lime)}
   <div id="ctl" class="off">
     <div class="sec"><div class="row"><span class="muted">Show size in</span>
       <div class="seg" id="seg"><button data-u="mm" aria-pressed="true">mm</button><button data-u="cm" aria-pressed="false">cm</button><button data-u="in" aria-pressed="false">inch</button></div></div></div>
-    <div class="tabs" role="tablist" aria-label="Tools">
-      <button role="tab" id="tb-parts" data-t="parts" aria-selected="true" aria-controls="t-parts">Parts</button>
-      <button role="tab" id="tb-size" data-t="size" aria-selected="false" tabindex="-1" aria-controls="t-size">Size</button>
-      <button role="tab" id="tb-ruler" data-t="ruler" aria-selected="false" tabindex="-1" aria-controls="t-ruler">Ruler</button>
-      <button role="tab" id="tb-dims" data-t="dims" aria-selected="false" tabindex="-1" aria-controls="t-dims" title="Dimensions">Dims</button>
-      <button role="tab" id="tb-preview" data-t="preview" aria-selected="false" tabindex="-1" aria-controls="t-preview">Preview</button>
-    </div>
     <div class="tabpane" id="t-parts" role="tabpanel" aria-labelledby="tb-parts">
     <div class="sec">
       <div class="row" style="justify-content:space-between;margin-bottom:8px"><h2 style="margin:0">Parts</h2><button id="clear">Clear all</button></div>
@@ -243,7 +229,7 @@ input[type=range]{width:100%;accent-color:var(--lime)}
       <div class="muted" id="pvmsg" role="status" style="margin-top:6px"></div>
     </div>
     </div>
-    <div class="sec">
+    <div class="sec" id="foot">
       <div class="row" style="justify-content:space-between"><span class="muted">Volume</span><span class="stat" id="vol">–</span></div>
       <div class="row" style="margin-top:10px"><button class="pri" id="save" style="flex:1">Save scaled STL</button></div>
       <div class="muted" style="margin-top:6px">Saved in mm, positioned on the plate. One part saves as an .stl file; several parts save as a zip with one STL each. Hidden parts are skipped.</div>
@@ -251,6 +237,23 @@ input[type=range]{width:100%;accent-color:var(--lime)}
     </div>
   </div>
 </div>
+<div class="stage" id="stage">
+  <div id="cv" tabindex="0" aria-label="3D view. In ruler mode, press Enter to confirm the current point."></div>
+  <div id="plabs"></div>
+  <div id="pvlabs"></div>
+  <div class="lab" id="lx" style="color:var(--ax)"></div>
+  <div class="lab" id="ly" style="color:var(--ay)"></div>
+  <div class="lab" id="lz" style="color:var(--az)"></div>
+  <div class="lab" id="lr" style="display:none"></div>
+  <div class="tools"><select id="shade" aria-label="Shading"><option value="clay">Clay</option><option value="soft">Soft clay</option><option value="lit">Lit</option></select><button class="tgl" id="tint" aria-pressed="true" title="Tint the shading with each part’s color">Colors</button><button class="tgl" id="smooth" aria-pressed="true" title="Smooth the shading between triangles">Smooth</button><button id="reset">Reset view</button></div>
+  <div class="hint">Drag: orbit · Shift or right-drag: pan · Scroll: zoom</div>
+  <div id="empty">
+    <strong>Drop STL or OBJ files here</strong>
+    <span>Each file becomes a part with its own color and size.</span>
+    <div class="row"><button class="pri" id="open2">Open files</button><button id="sample">Try a sample</button></div>
+  </div>
+</div>
+
 </div>
 
 <script>
@@ -267,6 +270,7 @@ let pan=[0,0,0],gscene,gcam,gray,gcube,gcv=[],gmats=[],gh=-1,gz=false,mode='orbi
 let pbx=[],plabs=[];
 let dl,previewOn=false,PK=0,PV={n:4,cam:'persp',margin:12,el:18,start:0,bg:'dark',size:512,labels:true,ov:{}};
 let pvDrag=null;
+let shade='clay',tint=true,smooth=true;const matcaps={};
 const cvw=$('#cv');
 try{
   renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
@@ -292,6 +296,79 @@ const fmt=v=>String(parseFloat(v.toFixed(disp==='mm'?2:3)));
 const prod=a=>a[0]*a[1]*a[2];
 
 /* geometry + layout */
+function makeMatcap(kind){
+  const S=256,c=document.createElement('canvas');c.width=c.height=S;
+  const g=c.getContext('2d'),im=g.createImageData(S,S),d=im.data;
+  const cfg=kind==='soft'?{amb:.36,dif:.60,spec:.08}:{amb:.09,dif:.90,spec:.16};
+  let L=[-0.08,0.52,0.85];const ln=Math.hypot(...L);L=L.map(v=>v/ln);
+  const hx=L[0],hy=L[1],hz=L[2]+1,hl=Math.hypot(hx,hy,hz);
+  for(let y=0;y<S;y++)for(let x=0;x<S;x++){
+    const nx=(x+.5)/S*2-1,ny=1-(y+.5)/S*2,r2=nx*nx+ny*ny,i=(y*S+x)*4;
+    d[i+3]=255;
+    if(r2>1){d[i]=d[i+1]=d[i+2]=30;continue;}
+    const nz=Math.sqrt(1-r2),dif=Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]),sp=Math.pow(Math.max(0,(nx*hx+ny*hy+nz*hz)/hl),28);
+    const v=Math.min(1,cfg.amb+cfg.dif*Math.pow(dif,.95)+cfg.spec*sp)*255;
+    d[i]=d[i+1]=d[i+2]=v;
+  }
+  g.putImageData(im,0,0);
+  return new THREE.CanvasTexture(c);
+}
+const matColor=p=>tint?new THREE.Color(p.color).multiplyScalar(1.25):new THREE.Color(1,1,1);
+function makeMat(p){
+  if(shade==='lit')return new THREE.MeshStandardMaterial({color:p.color,roughness:.55,metalness:.05});
+  return new THREE.MeshMatcapMaterial({matcap:matcaps[shade]||(matcaps[shade]=makeMatcap(shade)),color:matColor(p)});
+}
+function smoothNormals(pos){
+  const nv=pos.length/3,nt=nv/3,mn=[1/0,1/0,1/0],mx=[-1/0,-1/0,-1/0];
+  for(let i=0;i<pos.length;i++){const k=i%3;if(pos[i]<mn[k])mn[k]=pos[i];if(pos[i]>mx[k])mx[k]=pos[i];}
+  const sz=Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])||1,q=131071/sz;
+  const map=new Map(),ids=new Int32Array(nv),fn=new Float32Array(nt*3);let nid=0;
+  for(let t=0;t<nt;t++){
+    const i=t*9,ux=pos[i+3]-pos[i],uy=pos[i+4]-pos[i+1],uz=pos[i+5]-pos[i+2],vx=pos[i+6]-pos[i],vy=pos[i+7]-pos[i+1],vz=pos[i+8]-pos[i+2];
+    fn[t*3]=uy*vz-uz*vy;fn[t*3+1]=uz*vx-ux*vz;fn[t*3+2]=ux*vy-uy*vx;
+    for(let s2=0;s2<3;s2++){
+      const j=i+s2*3,key=(Math.round((pos[j]-mn[0])*q)*131072+Math.round((pos[j+1]-mn[1])*q))*131072+Math.round((pos[j+2]-mn[2])*q);
+      let id=map.get(key);if(id===undefined){id=nid++;map.set(key,id);}
+      ids[t*3+s2]=id;
+    }
+  }
+  const cnt=new Int32Array(nid+1);
+  for(let v=0;v<nv;v++)cnt[ids[v]+1]++;
+  for(let k=0;k<nid;k++)cnt[k+1]+=cnt[k];
+  const fill=cnt.slice(0,nid),inc=new Int32Array(nv);
+  for(let v=0;v<nv;v++)inc[fill[ids[v]]++]=(v/3)|0;
+  const out=new Float32Array(nv*3),cosT=Math.cos(40*Math.PI/180);
+  for(let v=0;v<nv;v++){
+    const t=(v/3)|0,fx=fn[t*3],fy=fn[t*3+1],fz=fn[t*3+2],fl=Math.hypot(fx,fy,fz)||1,id=ids[v];
+    let sx=0,sy=0,sz=0;
+    for(let e=cnt[id];e<cnt[id+1];e++){
+      const u=inc[e],gx=fn[u*3],gy=fn[u*3+1],gz=fn[u*3+2],gl=Math.hypot(gx,gy,gz)||1;
+      if((fx*gx+fy*gy+fz*gz)/(fl*gl)>cosT){sx+=gx;sy+=gy;sz+=gz;}
+    }
+    const l=Math.hypot(sx,sy,sz)||1;out[v*3]=sx/l;out[v*3+1]=sy/l;out[v*3+2]=sz/l;
+  }
+  return out;
+}
+function applyNormals(p){
+  if(!gl||!p.geo)return;
+  const g=p.geo;
+  if(!g.getAttribute('normal'))g.setAttribute('normal',new THREE.BufferAttribute(new Float32Array(g.attributes.position.array.length),3));
+  const na=g.getAttribute('normal');
+  if(smooth&&p.raw.length/9<=500000){
+    if(!p.nSm)p.nSm=smoothNormals(g.attributes.position.array);
+    na.array.set(p.nSm);
+  }else{
+    if(!p.nFlat){g.computeVertexNormals();p.nFlat=na.array.slice();}
+    else na.array.set(p.nFlat);
+  }
+  na.needsUpdate=true;
+}
+function applyShading(){
+  if(!gl)return;
+  $('#tint').disabled=shade==='lit';
+  parts.forEach(p=>{if(!p.mesh)return;p.mesh.material.dispose();p.mesh.material=makeMat(p);});
+  updateUI();
+}
 function buildPart(p){
   let r=p.orig;
   {const up=$('#up').value;if(up==='y'||up==='ny'){const o=p.orig,n=up==='ny';r=new Float32Array(o.length);for(let i=0;i<r.length;i+=3){r[i]=n?-o[i]:o[i];r[i+1]=-o[i+2];r[i+2]=n?-o[i+1]:o[i+1];}}}
@@ -311,8 +388,8 @@ function buildPart(p){
   if(p.mesh){G.remove(p.mesh);p.geo.dispose();p.mesh.material.dispose();}
   p.geo=new THREE.BufferGeometry();
   p.geo.setAttribute('position',new THREE.BufferAttribute(cen,3));
-  p.geo.computeVertexNormals();
-  p.mesh=new THREE.Mesh(p.geo,new THREE.MeshStandardMaterial({color:p.color,roughness:.55,metalness:.05}));
+  p.nSm=null;p.nFlat=null;applyNormals(p);
+  p.mesh=new THREE.Mesh(p.geo,makeMat(p));
   p.mesh.userData.part=p;G.add(p.mesh);
 }
 function addPart(pos,name){
@@ -411,7 +488,8 @@ function sceneBits(){
     p.mesh.visible=p.vis;
     p.mesh.position.set(p.c[0]*u+p.e[0]/gs[0],p.c[1]*u+p.e[1]/gs[1],p.c[2]*u+p.e[2]/gs[2]);
     p.mesh.scale.set(p.sc[0]*u,p.sc[1]*u,p.sc[2]*u);
-    p.mesh.material.emissive.setHex(p===sel?0x262626:0);
+    if(shade==='lit')p.mesh.material.emissive.setHex(p===sel?0x262626:0);
+    else{p.mesh.material.color.copy(matColor(p));if(p===sel)p.mesh.material.color.lerp(new THREE.Color(1,1,1),.2);}
   });
   if(previewOn){rm.forEach(m=>{m.visible=false;});rl.visible=false;render();return;}
   if($('#showdims').checked)parts.forEach(p=>{
@@ -442,7 +520,7 @@ function plate(){
 
 /* UI */
 function updateUI(skip){
-  $('#ctl').classList.toggle('off',!parts.length);
+  $('#ctl').classList.toggle('off',!parts.length);document.querySelector('.tabs').classList.toggle('off',!parts.length);
   $('#rmsel').disabled=!sel;$('#rmsel').textContent=sel?'Remove “'+sel.name+'”':'Remove selected part';
   $('#empty').style.display=parts.length?'none':'';
   const tris=parts.reduce((s,p)=>s+p.raw.length/9,0);
@@ -512,7 +590,7 @@ function renderOutliner(){
       const av=document.createElement('div');av.className='av';av.style.background=p.color;av.style.color=inkFor(p.color);av.textContent=(p.name[0]||'?').toUpperCase();
       const c=document.createElement('input');c.type='color';c.value=p.color;c.setAttribute('aria-label','Color of '+p.name);
       c.onclick=e=>e.stopPropagation();
-      c.oninput=()=>{p.color=c.value;av.style.background=c.value;av.style.color=inkFor(c.value);if(gl){p.mesh.material.color.set(c.value);render();}};
+      c.oninput=()=>{p.color=c.value;av.style.background=c.value;av.style.color=inkFor(c.value);if(gl){p.mesh.material.color.copy(shade==='lit'?new THREE.Color(c.value):matColor(p));render();}};
       av.append(c);nm.textContent=p.name;li.append(av,nm);
       const eye=document.createElement('button');eye.textContent=p.vis?'Hide':'Show';
       eye.onclick=e=>{e.stopPropagation();p.vis=!p.vis;renderOutliner();updateUI();};
@@ -929,6 +1007,11 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&ruler.length&&!ruler[ruler.length-1].locked){ruler.pop();updateUI();}
 });
 const root=document.documentElement;
+try{const a=localStorage.getItem('ps-shade');if(['clay','soft','lit'].includes(a))shade=a;if(localStorage.getItem('ps-tint')==='0')tint=false;if(localStorage.getItem('ps-smooth')==='0')smooth=false;}catch(e){}
+$('#shade').value=shade;$('#tint').setAttribute('aria-pressed',tint);$('#smooth').setAttribute('aria-pressed',smooth);$('#tint').disabled=shade==='lit';
+$('#shade').onchange=e=>{shade=e.target.value;try{localStorage.setItem('ps-shade',shade);}catch(x){}applyShading();};
+$('#tint').onclick=()=>{tint=!tint;$('#tint').setAttribute('aria-pressed',tint);try{localStorage.setItem('ps-tint',tint?'1':'0');}catch(x){}applyShading();};
+$('#smooth').onclick=()=>{smooth=!smooth;$('#smooth').setAttribute('aria-pressed',smooth);try{localStorage.setItem('ps-smooth',smooth?'1':'0');}catch(x){}parts.forEach(applyNormals);render();};
 try{const u0=localStorage.getItem('ps-up');if(u0==='y'||u0==='ny'||u0==='z')$('#up').value=u0;}catch(e){}
 try{const th0=localStorage.getItem('ps-theme');if(th0)root.dataset.theme=th0;}catch(e){}
 $('#theme').onclick=()=>{const t=root.dataset.theme==='light'?'dark':'light';root.dataset.theme=t;try{localStorage.setItem('ps-theme',t);}catch(e){}redrawGizmo();};
